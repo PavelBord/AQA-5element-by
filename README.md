@@ -128,10 +128,11 @@ def test_add_product_to_cart(catalog_page):
 
 При каждом `push` и `pull_request` в ветку `main` [GitHub Actions](https://github.com/PavelBord/AQA-5element-by/actions) запускает все тесты в headless-режиме. Workflow описан в `.github/workflows/tests.yml`:
 
-1. устанавливается Python 3.9;
-2. ставятся зависимости из `requirements.txt`;
-3. устанавливается Chromium вместе с системными библиотеками (`playwright install --with-deps chromium`);
-4. выполняется `python -m pytest` с `HEADLESS=1 SLOW_MO=0`.
+1. используется раннер `ubuntu-22.04` (на `ubuntu-latest` образ Python 3.9 отсутствует);
+2. устанавливается Python 3.9;
+3. ставятся зависимости из `requirements.txt`;
+4. устанавливается Chromium вместе с системными библиотеками (`playwright install --with-deps chromium`);
+5. выполняется `python -m pytest` с `HEADLESS=1 SLOW_MO=0`.
 
 Статус последнего прогона отображается бейджем в шапке README.
 
