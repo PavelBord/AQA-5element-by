@@ -1,0 +1,25 @@
+# Виртуальное окружение
+venv/
+.venv/
+
+# Кэши Python и pytest
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Отчёты и артефакты тестов
+allure-results/
+allure-report/
+reports/
+*.png
+*.html
+
+# Файлы редакторов и ОС
+.idea/
+.vscode/
+.DS_Store
+*.log
+
+# Переменные окружения с секретами
+.env
