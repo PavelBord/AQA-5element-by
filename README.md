@@ -4,6 +4,7 @@
 ![pytest](https://img.shields.io/badge/pytest-8.4.2-green)
 ![Playwright](https://img.shields.io/badge/Playwright-1.60.0-orange)
 ![Tests](https://img.shields.io/badge/tests-10%20passed-brightgreen)
+[![UI tests](https://github.com/PavelBord/AQA-5element-by/actions/workflows/tests.yml/badge.svg)](https://github.com/PavelBord/AQA-5element-by/actions/workflows/tests.yml)
 
 Автотесты браузерного интерфейса сайта [5element.by](https://5element.by) на Python + pytest + Playwright. Архитектура построена по **Page Object Model**.
 
@@ -122,6 +123,19 @@ def test_add_product_to_cart(catalog_page):
 - `SLOW_MO=2000 pytest` — замедлить действия;
 - `home_page.page.pause()` — остановить тест и открыть Playwright Inspector (требует `headless=False`);
 - `home_page.screenshot("artifacts/bug.png")` — сохранить скриншот.
+
+## CI
+
+При каждом `push` и `pull_request` в ветку `main` [GitHub Actions](https://github.com/PavelBord/AQA-5element-by/actions) запускает все тесты в headless-режиме. Workflow описан в `.github/workflows/tests.yml`:
+
+1. устанавливается Python 3.9;
+2. ставятся зависимости из `requirements.txt`;
+3. устанавливается Chromium вместе с системными библиотеками (`playwright install --with-deps chromium`);
+4. выполняется `python -m pytest` с `HEADLESS=1 SLOW_MO=0`.
+
+Статус последнего прогона отображается бейджем в шапке README.
+
+> Тесты обращаются к реальному сайту, поэтому результат зависит от его доступности и сети.
 
 ## Автор
 
