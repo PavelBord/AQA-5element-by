@@ -1,2 +1,9 @@
 pytest==8.4.2
 playwright==1.60.0
+python-dotenv==1.2.1
+allure-pytest==2.16.2
+pytest-xdist==3.8.0
+pytest-rerunfailures==16.0.1
+pytest-html==4.2.0
+# Транзитивная зависимость pytest: 26.3 — последняя, совместимая с target py39 в mypy
+packaging==26.3

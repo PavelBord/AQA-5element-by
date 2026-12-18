@@ -1,35 +1,193 @@
-name: UI tests
+name: UI Tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
-    branches: [main]
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HEADLESS: "true"
+  SLOW_MO: "0"
+  TIMEOUT: "30000"
+  TRACING: "true"
+  BLOCK_TRACKERS: "true"
+  BASE_URL: "https://5element.by"
 
 jobs:
-  test:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 30
-
-    env:
-      HEADLESS: "1"
-      SLOW_MO: "0"
+  lint:
+    name: Lint & Type Check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Set up Python 3.9
-        uses: actions/setup-python@v5
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          python-version: "3.9"
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install lint dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Ruff
+        run: ruff check .
+
+      - name: Mypy
+        run: mypy .
+
+  test:
+    name: Run UI Tests (Chromium)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
           cache: "pip"
 
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+
       - name: Install Chromium with system dependencies
         run: playwright install --with-deps chromium
 
+      - name: Create test-results directory
+        run: mkdir -p test-results/allure
+
       - name: Run tests
-        run: python -m pytest
+        run: python -m pytest --reruns 2 --reruns-delay 2
+
+      - name: Upload Allure results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: allure-results
+          path: test-results/allure/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Upload HTML report (fallback)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: html-report
+          path: test-results/report.html
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Upload screenshots & traces on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: failure-artifacts
+          path: |
+            test-results/*_failure.png
+            test-results/*_trace.zip
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Comment PR with report links
+        if: github.event_name == 'pull_request' && always()
+        continue-on-error: true
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.payload.pull_request.number
+            });
+            const botComment = comments.find(c => c.user.type === 'Bot' && c.body.includes('UI Test Results'));
+            const runUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = `## 🧪 UI Test Results\n\n[Allure Report](${runUrl}#artifacts) (artifact \`allure-report\`) | [HTML Report](${runUrl}#artifacts) (artifact \`html-report\`)\n\n*Workflow: ${context.workflow}, Run: #${context.runNumber}, Commit: \`${context.sha.slice(0, 7)}\`*`;
+
+            if (botComment) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: botComment.id,
+                body
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.payload.pull_request.number,
+                body
+              });
+            }
+
+  allure-report:
+    name: Generate Allure Report
+    needs: test
+    if: always() && !cancelled()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Download Allure results
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: allure-results
+          path: test-results/allure
+
+      - name: Set up Java 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Allure CLI
+        run: |
+          ALLURE_VERSION="2.46.2"
+          curl -sSLo "$RUNNER_TEMP/allure.zip" \
+            "https://github.com/allure-framework/allure2/releases/download/${ALLURE_VERSION}/allure-${ALLURE_VERSION}.zip"
+          unzip -q "$RUNNER_TEMP/allure.zip" -d "$RUNNER_TEMP/allure"
+          echo "$RUNNER_TEMP/allure/allure-${ALLURE_VERSION}/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/allure/allure-${ALLURE_VERSION}/bin/allure" --version
+
+      - name: Generate Allure Report
+        run: |
+          if [ ! -d test-results/allure ] || [ -z "$(ls -A test-results/allure)" ]; then
+            echo "::warning::No Allure results found — skipping report generation"
+            exit 0
+          fi
+          allure generate test-results/allure -o allure-report --clean
+
+      - name: Upload Allure Report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: allure-report
+          path: allure-report/
+          retention-days: 14
+          if-no-files-found: warn

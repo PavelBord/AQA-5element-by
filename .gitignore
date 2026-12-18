@@ -2,18 +2,21 @@
 venv/
 .venv/
 
-# Кэши Python и pytest
+# Кэши Python и инструментов
 __pycache__/
 *.py[cod]
 .pytest_cache/
 .mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
-# Отчёты и артефакты тестов
+# Отчёты и артефакты тестов (скриншоты, трейсы, видео, HTML/Allure)
 allure-results/
 allure-report/
 reports/
-*.png
-*.html
+test-results/
+.allure/
 
 # Файлы редакторов и ОС
 .idea/
@@ -23,3 +26,4 @@ reports/
 
 # Переменные окружения с секретами
 .env
+# .env.example — пример конфига, его коммитим
