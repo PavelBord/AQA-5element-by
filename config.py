@@ -29,6 +29,10 @@ class Config:
     timeout: int = int(os.getenv("TIMEOUT", "30000"))
     tracing: bool = _env_bool("TRACING", "true")
     block_trackers: bool = _env_bool("BLOCK_TRACKERS", "true")
+    viewport_width: int = int(os.getenv("VIEWPORT_WIDTH", "1920"))
+    viewport_height: int = int(os.getenv("VIEWPORT_HEIGHT", "1080"))
+    locale: str = os.getenv("LOCALE", "ru-RU")
+    timezone: str = os.getenv("TIMEZONE", "Europe/Moscow")
 
 
 config = Config()

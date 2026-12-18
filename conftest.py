@@ -1,15 +1,26 @@
+import logging
 import re
+from collections.abc import Generator, Iterator
 from pathlib import Path
+from typing import Any
 
 import allure
 import pytest
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import (
+    Browser,
+    BrowserContext,
+    Page,
+    Route,
+    sync_playwright,
+)
 from pytest import FixtureRequest
 
 from config import config
 from pages.cart_page import CartPage
 from pages.catalog_page import CatalogPage
 from pages.home_page import HomePage
+
+logger = logging.getLogger(__name__)
 
 TRACKER_DOMAINS = (
     "googletagmanager.com",
@@ -34,8 +45,12 @@ TRACKER_URL_PATTERN = re.compile(
 )
 
 
+def _abort_tracker(route: Route) -> None:
+    route.abort()
+
+
 @pytest.fixture(scope="session")
-def browser():
+def browser() -> Iterator[Browser]:
     with sync_playwright() as p:
         browser_instance = p.chromium.launch(
             headless=config.headless,
@@ -45,19 +60,22 @@ def browser():
 
 
 @pytest.fixture
-def context(browser):
+def context(browser: Browser) -> Iterator[BrowserContext]:
     context = browser.new_context(
-        viewport={"width": 1920, "height": 1080},
-        locale="ru-RU",
-        timezone_id="Europe/Moscow")
+        viewport={
+            "width": config.viewport_width,
+            "height": config.viewport_height,
+        },
+        locale=config.locale,
+        timezone_id=config.timezone)
     if config.block_trackers:
-        context.route(TRACKER_URL_PATTERN, lambda route: route.abort())
+        context.route(TRACKER_URL_PATTERN, _abort_tracker)
     yield context
     context.close()
 
 
 @pytest.fixture
-def page(context, request: FixtureRequest):
+def page(context: BrowserContext, request: FixtureRequest) -> Iterator[Page]:
     page = context.new_page()
     page.set_default_timeout(config.timeout)
 
@@ -67,17 +85,28 @@ def page(context, request: FixtureRequest):
 
     yield page
 
+    rep_setup = getattr(request.node, "rep_setup", None)
     rep_call = getattr(request.node, "rep_call", None)
-    failed = rep_call is not None and rep_call.failed
+    failed = any(
+        rep is not None and rep.failed for rep in (rep_setup, rep_call))
     if failed:
-        _save_failure_artifacts(page, context, request.node.name, tracing_enabled)
+        # pytest-rerunfailures увеличивает execution_count перед каждым запуском.
+        attempt = getattr(request.node, "execution_count", 1)
+        suffix = f"_rerun{attempt - 1}" if attempt > 1 else ""
+        _save_failure_artifacts(
+            page, context, f"{request.node.name}{suffix}", tracing_enabled)
     elif tracing_enabled:
         context.tracing.stop()
 
     page.close()
 
 
-def _save_failure_artifacts(page, context, test_name: str, tracing: bool) -> None:
+def _save_failure_artifacts(
+    page: Page,
+    context: BrowserContext,
+    test_name: str,
+    tracing: bool,
+) -> None:
     artifacts_dir = Path("test-results")
     artifacts_dir.mkdir(exist_ok=True)
 
@@ -88,8 +117,8 @@ def _save_failure_artifacts(page, context, test_name: str, tracing: bool) -> Non
             str(screenshot_path),
             name="failure_screenshot",
             attachment_type=allure.attachment_type.PNG)
-    except Exception:
-        pass
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Failed to capture failure screenshot: %s", exc)
 
     if tracing:
         trace_path = artifacts_dir / f"{test_name}_trace.zip"
@@ -101,17 +130,17 @@ def _save_failure_artifacts(page, context, test_name: str, tracing: bool) -> Non
 
 
 @pytest.fixture
-def home_page(page) -> HomePage:
+def home_page(page: Page) -> HomePage:
     return HomePage(page)
 
 
 @pytest.fixture
-def catalog_page(page) -> CatalogPage:
+def catalog_page(page: Page) -> CatalogPage:
     return CatalogPage(page)
 
 
 @pytest.fixture
-def cart_page(page) -> CartPage:
+def cart_page(page: Page) -> CartPage:
     return CartPage(page)
 
 
@@ -119,15 +148,21 @@ def cart_page(page) -> CartPage:
 # Hook для pytest-rerunfailures — сохраняем отчёт о ретрае
 # ─────────────────────────────────────────────────────────────
 @pytest.hookimpl(tryfirst=True, hookwrapper=True)
-def pytest_runtest_makereport(item, call):
+def pytest_runtest_makereport(
+    item: pytest.Item,
+    call: pytest.CallInfo[Any],
+) -> Generator[None, Any, None]:
     outcome = yield
     rep = outcome.get_result()
     setattr(item, f"rep_{rep.when}", rep)
 
-    # Логируем ретраи в Allure
-    if rep.when == "call" and rep.failed and hasattr(rep, "rerun"):
-        allure.attach(
-            f"Тест упал, будет ретрай #{rep.rerun}",
-            name="retry_info",
-            attachment_type=allure.attachment_type.TEXT,
-        )
+    # Логируем ретраи в Allure (пока не исчерпан лимит --reruns)
+    if rep.when == "call" and rep.failed:
+        attempt = getattr(item, "execution_count", 1)
+        reruns = getattr(item.config.option, "reruns", 0) or 0
+        if attempt <= reruns:
+            allure.attach(
+                f"Тест упал, будет ретрай #{attempt}",
+                name="retry_info",
+                attachment_type=allure.attachment_type.TEXT,
+            )

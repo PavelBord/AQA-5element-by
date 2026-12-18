@@ -1,4 +1,4 @@
-.PHONY: test test-fast test-smoke test-catalog test-cart install help \
+.PHONY: test test-fast test-smoke test-catalog test-cart install install-dev help \
         test-parallel test-headed test-debug test-report test-html \
         install-deps clean lint
 
@@ -7,6 +7,7 @@ help:
 	@echo ""
 	@echo "  Установка и настройка:"
 	@echo "    make install       - создать venv и установить зависимости"
+	@echo "    make install-dev   - установить зависимости + ruff и mypy"
 	@echo "    make install-deps  - только установить/обновить зависимости"
 	@echo "    make clean         - удалить venv, кэши и артефакты"
 	@echo ""
@@ -27,7 +28,7 @@ help:
 	@echo "    make test-html     - открыть HTML отчёт"
 	@echo ""
 	@echo "  Качество кода:"
-	@echo "    make lint          - запустить ruff + mypy (если установлены)"
+	@echo "    make lint          - запустить ruff и mypy"
 
 # ─────────────────────────────────────────────────────────────
 # Установка
@@ -37,6 +38,9 @@ install:
 	venv/bin/pip install --upgrade pip
 	venv/bin/pip install -r requirements.txt
 	venv/bin/playwright install chromium
+
+install-dev: install
+	venv/bin/pip install -r requirements-dev.txt
 
 install-deps:
 	venv/bin/pip install --upgrade pip
@@ -96,5 +100,5 @@ test-html:
 # Линтинг (опционально, если установлены ruff/mypy)
 # ─────────────────────────────────────────────────────────────
 lint:
-	@if [ -x venv/bin/ruff ]; then venv/bin/ruff check .; else echo "ruff не установлен (venv/bin/pip install ruff)"; fi
-	@if [ -x venv/bin/mypy ]; then venv/bin/mypy .; else echo "mypy не установлен (venv/bin/pip install mypy)"; fi
+	venv/bin/ruff check .
+	venv/bin/mypy .

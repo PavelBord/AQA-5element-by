@@ -1,3 +1,4 @@
+from playwright.sync_api import Locator
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from config import config
@@ -29,51 +30,51 @@ class HomePage(BasePage):
         self.catalog_button.wait_for(state="visible", timeout=config.timeout)
 
     @property
-    def search_field(self):
+    def search_field(self) -> Locator:
         return self.page.locator(self.SEARCH_SELECTOR)
 
     @property
-    def catalog_button(self):
+    def catalog_button(self) -> Locator:
         return self.page.locator(self.CATALOG_SELECTOR).first
 
     @property
-    def login_button(self):
+    def login_button(self) -> Locator:
         return self.page.locator(self.LOGIN_SELECTOR)
 
     @property
-    def cart_button(self):
+    def cart_button(self) -> Locator:
         return self.page.locator(self.CART_SELECTOR)
 
     @property
-    def favorites_button(self):
+    def favorites_button(self) -> Locator:
         return self.page.locator(self.FAVORITES_SELECTOR)
 
     @property
-    def compare_button(self):
+    def compare_button(self) -> Locator:
         return self.page.locator(self.COMPARE_SELECTOR)
 
     @property
-    def categories(self):
+    def categories(self) -> Locator:
         return self.page.locator(self.CATEGORY_SELECTOR)
 
     @property
-    def smartphones_category(self):
+    def smartphones_category(self) -> Locator:
         return self.page.locator(self.SMARTPHONES_SELECTOR)
 
     @property
-    def top_categories(self):
+    def top_categories(self) -> Locator:
         return self.page.locator(self.TOP_CATEGORY_SELECTOR)
 
     @property
-    def cookie_banner(self):
+    def cookie_banner(self) -> Locator:
         return self.page.locator(self.COOKIE_BANNER_SELECTOR)
 
     @property
-    def accept_cookies_button(self):
+    def accept_cookies_button(self) -> Locator:
         return self.page.locator(self.ACCEPT_COOKIES_SELECTOR)
 
     @property
-    def decline_cookies_button(self):
+    def decline_cookies_button(self) -> Locator:
         return self.page.locator(self.DECLINE_COOKIES_SELECTOR)
 
     def open_catalog(self) -> None:
@@ -93,12 +94,14 @@ class HomePage(BasePage):
     def open_category(self, name: str) -> CatalogPage:
         self.open_catalog()
         self.page.locator(self.CATEGORY_SELECTOR, has_text=name).click()
-        return CatalogPage(self.page)
+        catalog = CatalogPage(self.page)
+        catalog.wait_for_heading()
+        return catalog
 
     def open_top_category(self, name: str) -> CatalogPage:
         self.page.locator(self.TOP_CATEGORY_SELECTOR, has_text=name).click()
         catalog = CatalogPage(self.page)
-        catalog.wait_for_products()
+        catalog.wait_for_page_load()
         return catalog
 
     def wait_for_cookie_banner(self) -> None:

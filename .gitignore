@@ -2,11 +2,14 @@
 venv/
 .venv/
 
-# Кэши Python и pytest
+# Кэши Python и инструментов
 __pycache__/
 *.py[cod]
 .pytest_cache/
 .mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
 # Отчёты и артефакты тестов (скриншоты, трейсы, видео, HTML/Allure)
 allure-results/
@@ -14,8 +17,6 @@ allure-report/
 reports/
 test-results/
 .allure/
-*.png
-*.html
 
 # Файлы редакторов и ОС
 .idea/
