@@ -1,14 +1,37 @@
+import re
 from pathlib import Path
 
 import allure
 import pytest
-from pytest import FixtureRequest
 from playwright.sync_api import sync_playwright
+from pytest import FixtureRequest
 
 from config import config
 from pages.cart_page import CartPage
 from pages.catalog_page import CatalogPage
 from pages.home_page import HomePage
+
+TRACKER_DOMAINS = (
+    "googletagmanager.com",
+    "google-analytics.com",
+    "mc.yandex.ru",
+    "analytics.tiktok.com",
+    "tiktok.com",
+    "connect.facebook.net",
+    "facebook.com",
+    "diginetica.net",
+    "sentry.5element.by",
+    "matomo.5element.by",
+    "doubleclick.net",
+    "hotjar.com",
+    "criteo.com",
+)
+TRACKER_URL_PATTERN = re.compile(
+    r"^https?://([a-z0-9-]+\.)*("
+    + "|".join(re.escape(domain) for domain in TRACKER_DOMAINS)
+    + r")(:\d+)?(/|$)",
+    re.IGNORECASE,
+)
 
 
 @pytest.fixture(scope="session")
@@ -27,6 +50,8 @@ def context(browser):
         viewport={"width": 1920, "height": 1080},
         locale="ru-RU",
         timezone_id="Europe/Moscow")
+    if config.block_trackers:
+        context.route(TRACKER_URL_PATTERN, lambda route: route.abort())
     yield context
     context.close()
 
@@ -36,8 +61,8 @@ def page(context, request: FixtureRequest):
     page = context.new_page()
     page.set_default_timeout(config.timeout)
 
-    tracing = config.retries > 0
-    if tracing:
+    tracing_enabled = config.tracing
+    if tracing_enabled:
         context.tracing.start(screenshots=True, snapshots=True, sources=True)
 
     yield page
@@ -45,8 +70,8 @@ def page(context, request: FixtureRequest):
     rep_call = getattr(request.node, "rep_call", None)
     failed = rep_call is not None and rep_call.failed
     if failed:
-        _save_failure_artifacts(page, context, request.node.name, tracing)
-    elif tracing:
+        _save_failure_artifacts(page, context, request.node.name, tracing_enabled)
+    elif tracing_enabled:
         context.tracing.stop()
 
     page.close()

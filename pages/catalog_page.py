@@ -1,5 +1,6 @@
 import json
 
+from config import config
 from pages.base_page import BasePage
 
 
@@ -16,16 +17,16 @@ class CatalogPage(BasePage):
         super().open(self.PATH)
 
     def wait_for_page_load(self) -> None:
-        self.heading.wait_for(state="visible", timeout=10000)
+        self.heading.wait_for(state="visible", timeout=config.timeout)
         self.wait_for_products()
 
     def wait_for_products(self) -> None:
-        self.products.first.wait_for(state="visible", timeout=10000)
+        self.products.first.wait_for(state="visible", timeout=config.timeout)
         # Кнопка «В корзину» становится активной только после гидратации Vue
         # (до этого у неё класс skeleton и нет обработчика клика).
         self.page.locator(
             f"{self.ADD_TO_CART_SELECTOR}:not(.skeleton)"
-        ).first.wait_for(state="visible", timeout=10000)
+        ).first.wait_for(state="visible", timeout=config.timeout)
 
     @property
     def heading(self):

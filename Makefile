@@ -1,5 +1,5 @@
 .PHONY: test test-fast test-smoke test-catalog test-cart install help \
-        test-parallel test-headed test-debug test-report \
+        test-parallel test-headed test-debug test-report test-html \
         install-deps clean lint
 
 help:
@@ -44,7 +44,7 @@ install-deps:
 	venv/bin/playwright install chromium
 
 clean:
-	rm -rf venv .pytest_cache __pycache__ */__pycache__ */*/__pycache__
+	rm -rf venv .pytest_cache .mypy_cache .ruff_cache __pycache__ */__pycache__ */*/__pycache__
 	rm -rf test-results allure-report .allure
 	find . -name "*.pyc" -delete
 	find . -name "*.pyo" -delete
@@ -56,16 +56,16 @@ test:
 	venv/bin/python -m pytest
 
 test-fast:
-	HEADLESS=1 SLOW_MO=0 venv/bin/python -m pytest
+	HEADLESS=true SLOW_MO=0 venv/bin/python -m pytest
 
 test-headed:
-	HEADLESS=0 SLOW_MO=500 venv/bin/python -m pytest
+	HEADLESS=false SLOW_MO=500 venv/bin/python -m pytest
 
 test-parallel:
-	PYTEST_WORKERS=4 venv/bin/python -m pytest
+	venv/bin/python -m pytest -n 4 --dist=load
 
 test-debug:
-	HEADLESS=0 SLOW_MO=2000 PWDEBUG=1 venv/bin/python -m pytest
+	HEADLESS=false SLOW_MO=2000 PWDEBUG=1 venv/bin/python -m pytest
 
 # ─────────────────────────────────────────────────────────────
 # Запуск по меткам

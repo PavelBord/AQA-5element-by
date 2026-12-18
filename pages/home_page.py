@@ -21,8 +21,12 @@ class HomePage(BasePage):
     ACCEPT_COOKIES_SELECTOR = ".popup-cookie__confirm"
     DECLINE_COOKIES_SELECTOR = ".popup-cookie__cancel"
 
+    COOKIE_BANNER_TIMEOUT_MS = 5000
+    MENU_OPEN_ATTEMPTS = 5
+    MENU_OPEN_TIMEOUT_MS = 1500
+
     def wait_for_page_load(self) -> None:
-        self.catalog_button.wait_for(state="visible", timeout=10000)
+        self.catalog_button.wait_for(state="visible", timeout=config.timeout)
 
     @property
     def search_field(self):
@@ -76,10 +80,11 @@ class HomePage(BasePage):
         opened = self.page.locator(self.CATALOG_OPENED_SELECTOR).first
         # До гидратации Vue клик по кнопке может потеряться — повторяем,
         # пока меню реально не откроется.
-        for _ in range(5):
+        for _ in range(self.MENU_OPEN_ATTEMPTS):
             self.catalog_button.click()
             try:
-                opened.wait_for(state="attached", timeout=1500)
+                opened.wait_for(
+                    state="attached", timeout=self.MENU_OPEN_TIMEOUT_MS)
                 return
             except PlaywrightTimeoutError:
                 continue
@@ -97,7 +102,8 @@ class HomePage(BasePage):
         return catalog
 
     def wait_for_cookie_banner(self) -> None:
-        self.cookie_banner.wait_for(state="visible", timeout=5000)
+        self.cookie_banner.wait_for(
+            state="visible", timeout=self.COOKIE_BANNER_TIMEOUT_MS)
 
     def accept_cookies(self) -> None:
         self.accept_cookies_button.click()

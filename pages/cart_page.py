@@ -1,3 +1,4 @@
+from config import config
 from pages.base_page import BasePage
 
 
@@ -18,7 +19,7 @@ class CartPage(BasePage):
 
     def wait_for_page_load(self) -> None:
         self.page.locator(f"{self.HEADING_SELECTOR}, {self.EMPTY_SELECTOR}").first.wait_for(
-            state="visible", timeout=10000)
+            state="visible", timeout=config.timeout)
 
     def wait_for_cart(self) -> None:
         self.wait_for_page_load()
