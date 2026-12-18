@@ -1,19 +1,25 @@
-name: UI tests
+name: UI Tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
-    branches: [main]
+    branches: [main, develop]
+  workflow_dispatch:  
+
+env:
+  HEADLESS: "true"
+  SLOW_MO: "0"
+  TIMEOUT: "30000"
+  RETRIES: "2"
+  PYTEST_WORKERS: "4"
+  BASE_URL: "https://5element.by"
 
 jobs:
   test:
+    name: Run UI Tests (Chromium)
     runs-on: ubuntu-22.04
     timeout-minutes: 30
-
-    env:
-      HEADLESS: "1"
-      SLOW_MO: "0"
 
     steps:
       - name: Checkout repository
@@ -31,5 +37,93 @@ jobs:
       - name: Install Chromium with system dependencies
         run: playwright install --with-deps chromium
 
+      - name: Create test-results directory
+        run: mkdir -p test-results/allure
+
       - name: Run tests
         run: python -m pytest
+        env:
+          HEADLESS: "true"
+          SLOW_MO: "0"
+
+      - name: Upload Allure results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-results
+          path: test-results/allure/
+          retention-days: 14
+
+      - name: Upload HTML report (fallback)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: html-report
+          path: test-results/report.html
+          retention-days: 14
+
+      - name: Upload screenshots & traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failure-artifacts
+          path: test-results/
+          retention-days: 14
+
+      - name: Comment PR with Allure link
+        if: github.event_name == 'pull_request' && always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.payload.pull_request.number
+            });
+            const botComment = comments.find(c => c.user.type === 'Bot' && c.body.includes('Allure Report'));
+            const runUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = `## 🧪 Test Results\n[View Allure Report](${runUrl}#artifacts) | [View HTML Report](${runUrl}#artifacts)\n\n*Workflow: ${context.workflow}, Run: #${context.runNumber}*`;
+            
+            if (botComment) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: botComment.id,
+                body
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.payload.pull_request.number,
+                body
+              });
+            }
+
+  allure-report:
+    name: Generate Allure Report
+    needs: test
+    if: always()
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Download Allure results
+        uses: actions/download-artifact@v4
+        with:
+          name: allure-results
+          path: test-results/allure
+
+      - name: Generate Allure Report
+        uses: simple-elf/allure-report-action@v1.7
+        if: always()
+        with:
+          allure_results: test-results/allure
+          allure_report: allure-report
+          gh_pages: false
+
+      - name: Upload Allure Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-report
+          path: allure-report/
+          retention-days: 14

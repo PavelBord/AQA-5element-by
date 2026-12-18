@@ -1,4 +1,3 @@
-from config import BASE_URL
 from pages.base_page import BasePage
 
 
@@ -14,12 +13,15 @@ class CartPage(BasePage):
     TOTAL_SELECTOR = ".payment-info__total"
     ORDER_BUTTON_SELECTOR = ".payment-confirm"
 
-    def open(self):
-        self.page.goto(BASE_URL + self.PATH, wait_until="domcontentloaded")
-        self.wait_for_cart()
+    def open(self) -> None:
+        super().open(self.PATH)
 
-    def wait_for_cart(self):
-        self.page.locator(f"{self.HEADING_SELECTOR}, {self.EMPTY_SELECTOR}").first.wait_for(state="visible")
+    def wait_for_page_load(self) -> None:
+        self.page.locator(f"{self.HEADING_SELECTOR}, {self.EMPTY_SELECTOR}").first.wait_for(
+            state="visible", timeout=10000)
+
+    def wait_for_cart(self) -> None:
+        self.wait_for_page_load()
 
     @property
     def heading(self):
@@ -45,8 +47,8 @@ class CartPage(BasePage):
     def order_button(self):
         return self.page.locator(self.ORDER_BUTTON_SELECTOR)
 
-    def product_name(self, index=0):
+    def product_name(self, index: int = 0) -> str:
         return self.products.nth(index).locator(self.PRODUCT_NAME_SELECTOR).inner_text()
 
-    def product_price(self, index=0):
+    def product_price(self, index: int = 0) -> str:
         return self.products.nth(index).locator(self.PRODUCT_PRICE_SELECTOR).inner_text()

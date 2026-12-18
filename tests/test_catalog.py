@@ -4,11 +4,8 @@ import pytest
 @pytest.mark.catalog
 def test_catalog_menu_opens(home_page):
     home_page.open()
-
     assert not home_page.smartphones_category.is_visible()
-
     home_page.open_catalog()
-
     assert home_page.smartphones_category.is_visible()
 
 

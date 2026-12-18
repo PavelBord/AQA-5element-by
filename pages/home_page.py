@@ -1,3 +1,6 @@
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+
+from config import config
 from pages.base_page import BasePage
 from pages.catalog_page import CatalogPage
 
@@ -5,11 +8,12 @@ from pages.catalog_page import CatalogPage
 class HomePage(BasePage):
 
     CATALOG_SELECTOR = ".h-burg__text:visible"
+    CATALOG_OPENED_SELECTOR = '.h-burg__text[data-id="catalog-menu-opened"]'
     SEARCH_SELECTOR = 'input[placeholder="Поиск товара"]'
-    LOGIN_SELECTOR = '.h-drop__text:visible:has-text("Вход")'
-    CART_SELECTOR = '.h-drop__text:visible:has-text("Корзина")'
-    FAVORITES_SELECTOR = '.h-drop__text:visible:has-text("Избранное")'
-    COMPARE_SELECTOR = '.h-drop__text:visible:has-text("Сравнение")'
+    LOGIN_SELECTOR = '.h-drop__text:has-text("Вход")'
+    CART_SELECTOR = '.h-drop__text:has-text("Корзина")'
+    FAVORITES_SELECTOR = '.h-drop__text:has-text("Избранное")'
+    COMPARE_SELECTOR = '.h-drop__text:has-text("Сравнение")'
     CATEGORY_SELECTOR = ".h-dlst__name"
     SMARTPHONES_SELECTOR = '.h-dlst__name:has-text("Смартфоны")'
     TOP_CATEGORY_SELECTOR = ".h-bot__link"
@@ -17,13 +21,16 @@ class HomePage(BasePage):
     ACCEPT_COOKIES_SELECTOR = ".popup-cookie__confirm"
     DECLINE_COOKIES_SELECTOR = ".popup-cookie__cancel"
 
+    def wait_for_page_load(self) -> None:
+        self.catalog_button.wait_for(state="visible", timeout=10000)
+
     @property
     def search_field(self):
         return self.page.locator(self.SEARCH_SELECTOR)
 
     @property
     def catalog_button(self):
-        return self.page.locator(self.CATALOG_SELECTOR)
+        return self.page.locator(self.CATALOG_SELECTOR).first
 
     @property
     def login_button(self):
@@ -65,30 +72,38 @@ class HomePage(BasePage):
     def decline_cookies_button(self):
         return self.page.locator(self.DECLINE_COOKIES_SELECTOR)
 
-    def open_catalog(self):
-        self.catalog_button.click()
+    def open_catalog(self) -> None:
+        opened = self.page.locator(self.CATALOG_OPENED_SELECTOR).first
+        # До гидратации Vue клик по кнопке может потеряться — повторяем,
+        # пока меню реально не откроется.
+        for _ in range(5):
+            self.catalog_button.click()
+            try:
+                opened.wait_for(state="attached", timeout=1500)
+                return
+            except PlaywrightTimeoutError:
+                continue
+        opened.wait_for(state="attached", timeout=config.timeout)
 
-    def open_category(self, name):
+    def open_category(self, name: str) -> CatalogPage:
         self.open_catalog()
         self.page.locator(self.CATEGORY_SELECTOR, has_text=name).click()
-        catalog = CatalogPage(self.page)
-        catalog.wait_for_products()
-        return catalog
+        return CatalogPage(self.page)
 
-    def open_top_category(self, name):
+    def open_top_category(self, name: str) -> CatalogPage:
         self.page.locator(self.TOP_CATEGORY_SELECTOR, has_text=name).click()
         catalog = CatalogPage(self.page)
         catalog.wait_for_products()
         return catalog
 
-    def wait_for_cookie_banner(self):
-        self.cookie_banner.wait_for(state="visible")
+    def wait_for_cookie_banner(self) -> None:
+        self.cookie_banner.wait_for(state="visible", timeout=5000)
 
-    def accept_cookies(self):
+    def accept_cookies(self) -> None:
         self.accept_cookies_button.click()
 
-    def decline_cookies(self):
+    def decline_cookies(self) -> None:
         self.decline_cookies_button.click()
 
-    def search(self, query):
+    def search(self, query: str) -> None:
         self.search_field.fill(query)

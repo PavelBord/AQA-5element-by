@@ -8,10 +8,12 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 
-# Отчёты и артефакты тестов
+# Отчёты и артефакты тестов (скриншоты, трейсы, видео, HTML/Allure)
 allure-results/
 allure-report/
 reports/
+test-results/
+.allure/
 *.png
 *.html
 
@@ -23,3 +25,4 @@ reports/
 
 # Переменные окружения с секретами
 .env
+# .env.example — пример конфига, его коммитим

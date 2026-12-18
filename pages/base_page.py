@@ -1,42 +1,52 @@
-from config import BASE_URL
+from typing import TYPE_CHECKING
+
+from config import config
+
+if TYPE_CHECKING:
+    from pages.cart_page import CartPage
 
 
 class BasePage:
 
-    CART_LINK_SELECTOR = '.h-drop__head:visible:has-text("Корзина")'
-    CART_COUNTER_SELECTOR = '.h-drop__head:visible:has-text("Корзина") span'
+    CART_LINK_SELECTOR = '.h-drop__head:has-text("Корзина")'
+    CART_COUNTER_SELECTOR = '.h-drop__head:has-text("Корзина") span'
 
     def __init__(self, page):
         self.page = page
 
-    def open(self):
-        self.page.goto(BASE_URL, wait_until="domcontentloaded")
+    def open(self, path: str = "") -> None:
+        url = f"{config.base_url}{path}"
+        self.page.goto(url, wait_until="domcontentloaded",
+                       timeout=config.timeout)
+        self.wait_for_page_load()
 
-    def title(self):
+    def wait_for_page_load(self) -> None:
+        pass
+
+    def title(self) -> str:
         return self.page.title()
 
-    def url(self):
+    def url(self) -> str:
         return self.page.url
 
-    def wait_for_load(self, state="domcontentloaded"):
+    def wait_for_load(self, state: str = "domcontentloaded") -> None:
         self.page.wait_for_load_state(state)
 
-    def reload(self):
+    def reload(self) -> None:
         self.page.reload()
 
-    def screenshot(self, path):
-        self.page.screenshot(path=path)
+    def screenshot(self, path: str) -> None:
+        self.page.screenshot(path=path, full_page=True)
 
     @property
     def cart_counter(self):
         return self.page.locator(self.CART_COUNTER_SELECTOR)
 
-    def wait_for_cart_counter(self):
-        self.cart_counter.wait_for(state="visible")
+    def wait_for_cart_counter(self) -> None:
+        self.cart_counter.wait_for(state="visible", timeout=config.timeout)
 
-    def open_cart(self):
+    def open_cart(self) -> "CartPage":
         from pages.cart_page import CartPage
-
         self.page.locator(self.CART_LINK_SELECTOR).click()
         cart = CartPage(self.page)
         cart.wait_for_cart()
