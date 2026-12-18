@@ -147,7 +147,7 @@ def test_add_product_to_cart(catalog_page):
 
 Workflow [`.github/workflows/tests.yml`](.github/workflows/tests.yml) запускается при `push` и `pull_request` в `main`/`develop`, а также вручную (`workflow_dispatch`).
 
-1. раннер `ubuntu-latest`, Python 3.12;
+1. раннер `ubuntu-24.04` (Playwright 1.60 не поддерживает Ubuntu 26.04, который сейчас отдаётся под `ubuntu-latest`), Python 3.12;
 2. кэшируются pip-зависимости и браузеры Playwright;
 3. ставятся зависимости из `requirements.txt` и Chromium (`playwright install --with-deps chromium`);
 4. тесты запускаются в headless-режиме с ретраями `--reruns 2 --reruns-delay 2`;

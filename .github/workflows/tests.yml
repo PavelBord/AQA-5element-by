@@ -25,7 +25,7 @@ env:
 jobs:
   test:
     name: Run UI Tests (Chromium)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
@@ -125,11 +125,12 @@ jobs:
     name: Generate Allure Report
     needs: test
     if: always() && !cancelled()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
 
     steps:
       - name: Download Allure results
+        continue-on-error: true
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: allure-results
@@ -151,7 +152,12 @@ jobs:
           "$RUNNER_TEMP/allure/allure-${ALLURE_VERSION}/bin/allure" --version
 
       - name: Generate Allure Report
-        run: allure generate test-results/allure -o allure-report --clean
+        run: |
+          if [ ! -d test-results/allure ] || [ -z "$(ls -A test-results/allure)" ]; then
+            echo "::warning::No Allure results found — skipping report generation"
+            exit 0
+          fi
+          allure generate test-results/allure -o allure-report --clean
 
       - name: Upload Allure Report
         if: always()
